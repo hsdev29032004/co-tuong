@@ -98,20 +98,21 @@ async function ensureEngine(room) {
   } catch (err) { killEngine(room); throw err; }
   return e;
 }
+
 async function aiMove(code, room) {
   const id = ++room.think;
   room.thinking = true;
   broadcast(code, room);
   try {
     const e = await ensureEngine(room);
-    const mv = room.moves.map(toUci).join(' ');
+    const mv = room.moves.map(m => toUci(m, room.rules)).join(' ');
     e.proc.stdin.write(`position fen ${START}${mv ? ' moves ' + mv : ''}\n`);
     const p = waitFor(e, l => l.startsWith('bestmove'), 60000);
     e.proc.stdin.write(LEVELS[room.level] + '\n');
     const line = await p;
     if (id !== room.think) return;
     const best = line.split(/\s+/)[1];
-    if (best && /^[a-i][0-9][a-i][0-9]$/.test(best)) room.moves.push(fromUci(best));
+    if (best && /^[a-i][0-9][a-i][0-9]$/.test(best)) room.moves.push(fromUci(best, room.rules));
   } catch (err) {
     if (id !== room.think) return;
     killEngine(room);
@@ -195,7 +196,7 @@ wss.on('connection', ws => {
         room = {
           red: token, black: ai ? '__ai__' : null, moves: [], clients: new Set(), touched: Date.now(),
           ai, level: LEVELS[msg.level] ? msg.level : 'mid', think: 0, thinking: false, engine: null,
-          rules: cleanRules(ai ? null : msg.rules), // chơi với máy luôn dùng luật chuẩn
+          rules: cleanRules(ai ? null : msg.rules),
           timeKey, time: TIME_PRESETS[timeKey], clock: TIME_PRESETS[timeKey] ? { r: TIME_PRESETS[timeKey].base / 1000, b: TIME_PRESETS[timeKey].base / 1000 } : null,
           turnStart: Date.now(), flagged: null, result: null, drawOffer: null
         };
@@ -255,13 +256,16 @@ wss.on('connection', ws => {
       room.drawOffer = null;
       return broadcast(ws.code, room);
     }
+    if (msg.t === 'gameover' && ws.side && !room.result && !room.flagged && (msg.winner === 'r' || msg.winner === 'b')) {
+      room.think++;
+      room.thinking = false;
+      killEngine(room);
+      room.result = { type: 'mate', winner: msg.winner };
+      return broadcast(ws.code, room);
+    }
     if (msg.t === 'reset' && ws.side) {
-      // chỉ được chơi ván mới khi ván đã kết thúc (chiếu bí / đầu hàng / hòa / hết giờ)
-      const finished = room.result || room.flagged ||
-        (() => { // kiểm tra chiếu bí bằng số nước không tính được — client kiểm tra hasMoves; server coi flagged/result là đủ, thêm: bên đến lượt không có nước = thua
-          return false;
-        })();
-      if (!finished) return broadcast(ws.code, room);
+      // Chỉ bắt đầu ván mới khi server đã nhận trạng thái kết thúc.
+      if (!room.result && !room.flagged) return broadcast(ws.code, room);
       room.think++; room.thinking = false; killEngine(room);
       room.moves = [];
       room.flagged = null; room.result = null; room.drawOffer = null;

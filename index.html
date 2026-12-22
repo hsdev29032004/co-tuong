@@ -61,31 +61,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <div class="row"><label for="m_code">Mã phòng:</label><input type="text" id="m_code" placeholder="MÃ PHÒNG" maxlength="6"></div>
     <button id="m_join">➡ Vào phòng bạn bè</button>
   </div>
-  <details class="panel">
-    <summary>⚙ Cài đặt</summary>
-    <div class="row"><label for="m_time">Thời gian:</label>
-      <select id="m_time">
-        <option value="none" selected>Không giới hạn</option>
-        <option value="m5_3">5 phút + 3 giây/nước</option>
-        <option value="m10_5">10 phút + 5 giây/nước</option>
-        <option value="bl10">10 phút (không tăng)</option>
-        <option value="bl15">15 phút (không tăng)</option>
-        <option value="s3_2">3 phút + 2 giây/nước</option>
-      </select>
-    </div>
-    <div class="row"><label for="m_lv">Độ khó (máy):</label>
-      <select id="m_lv"><option value="easy">Dễ</option><option value="mid" selected>Vừa</option><option value="hard">Khó</option></select>
-    </div>
-    <div class="opts">
-      <label><input type="checkbox" id="r_advisorFree"> Sĩ được ra khỏi cung</label>
-      <label><input type="checkbox" id="r_elephantRiver"> Tượng được qua sông</label>
-      <label><input type="checkbox" id="r_horseFree"> Mã không bị chặn chân</label>
-      <label><input type="checkbox" id="r_extraRow"> Thêm 1 hàng ở mỗi đầu bàn cờ</label>
-      <label><input type="checkbox" id="r_extraCol"> Thêm 1 cột ở mỗi bên</label>
-      <label><input type="checkbox" id="r_pawnDiag"> Tốt qua sông được đi chéo (tiến)</label>
-    </div>
-    <div id="setnote" style="font-size:.85rem;color:var(--muted)">Luật chỉ áp dụng cho phòng chơi với người (máy luôn dùng luật chuẩn).</div>
-  </details>
+  <div class="row"><label for="m_time">Thời gian:</label>
+    <select id="m_time">
+      <option value="none" selected>Không giới hạn</option>
+      <option value="m5_3">5 phút + 3 giây/nước</option>
+      <option value="m10_5">10 phút + 5 giây/nước</option>
+      <option value="bl10">10 phút (không tăng)</option>
+      <option value="bl15">15 phút (không tăng)</option>
+      <option value="s3_2">3 phút + 2 giây/nước</option>
+    </select>
+  </div>
+  <div class="row"><label for="m_lv">Độ khó (máy):</label>
+    <select id="m_lv"><option value="easy">Dễ</option><option value="mid" selected>Vừa</option><option value="hard">Khó</option></select>
+  </div>
 </div>
 <h1>Cờ tướng online</h1>
 <div id="bar"><span id="dot"></span><span id="turn"></span><span id="msg"></span></div>
@@ -104,8 +92,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   <button id="cp" hidden>Sao chép link mời</button>
   <button id="lvroom" hidden>Rời phòng</button>
 </div>
-<details id="set">
-  <summary>Cài đặt luật (chơi với người)</summary>
+<details id="set" open>
+  <summary>⚙ Cài đặt luật</summary>
   <div class="opts">
     <label><input type="checkbox" id="r_advisorFree"> Sĩ được ra khỏi cung</label>
     <label><input type="checkbox" id="r_elephantRiver"> Tượng được qua sông</label>
@@ -114,7 +102,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <label><input type="checkbox" id="r_extraCol"> Thêm 1 cột ở mỗi bên</label>
     <label><input type="checkbox" id="r_pawnDiag"> Tốt qua sông được đi chéo (tiến)</label>
   </div>
-  <div id="setnote"></div>
+  <div id="setnote">Luật áp dụng cho cả chơi với người và chơi với máy.</div>
 </details>
 <div id="room">Đang kết nối máy chủ...</div>
 <div id="drawbar" hidden style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;background:var(--panel);border-radius:8px;padding:8px 14px;font-weight:600">
@@ -190,7 +178,7 @@ const lm=()=>JSON.stringify(hist.map(h=>[...h.f,...h.t]));
 /* ---------- Cài đặt luật ---------- */
 const readRules=()=>Object.fromEntries(KEYS.map(k=>[k,$('r_'+k).checked]));
 const syncChecks=r=>{KEYS.forEach(k=>{$('r_'+k).checked=!!(r&&r[k])})};
-const canEdit=()=>!room||(mySide==='r'&&!ai&&hist.length===0);
+const canEdit=()=>!room||(mySide==='r'&&hist.length===0);
 KEYS.forEach(k=>$('r_'+k).addEventListener('change',()=>{
   const r=readRules();
   if(room){if(canEdit())send({t:'rules',rules:r});else syncChecks(RULES)}
@@ -243,6 +231,7 @@ function connect(){
 }
 function applyState(m){
   room=m.code;mySide=m.side;opp=m.opp;full=m.full;ai=!!m.ai;thinking=!!m.thinking;
+  result=m.result||null;drawOffer=m.drawOffer||null;
   timeCfg=m.time;clockData=m.clock;flagged=m.flagged||null;
   localTurnStart=Date.now();
   $('clk_r').querySelector('.lbl').textContent='Đỏ'+(mySide==='r'?' (bạn)':'');
@@ -251,6 +240,7 @@ function applyState(m){
   const rk=JSON.stringify(m.rules);let force=false;
   if(rk!==curRules){curRules=rk;setRules(m.rules);syncChecks(m.rules);force=true}
   if(force||JSON.stringify(m.moves)!==lm()){initBoard();m.moves.forEach(x=>doMove([x[0],x[1]],[x[2],x[3]]))}
+  if(over&&!m.result&&!m.flagged)send({t:'gameover',winner:over});
   if(new URLSearchParams(location.search).get('room')!==room)history.replaceState(null,'','?room='+room);
   render();
 }
@@ -294,9 +284,9 @@ function render(){
 
   const side=over||turn,nm=side==='r'?'Đỏ':'Đen';
   $('dot').style.background=side==='r'?'#b3201a':'#1c1c1c';
-  const resTxt=result?(result.type==='draw'?'Hòa!':`${result.winner==='r'?'Đỏ':'Đen'} thắng (đối phương đầu hàng).`):flagged?(flagged==='r'?'Đỏ hết thời gian, Đen thắng!':'Đen hết thời gian, Đỏ thắng!'):null;
+  const resTxt=result?(result.type==='draw'?'Hòa!':`${result.winner==='r'?'Đỏ':'Đen'} thắng${result.type==='mate'?' (chiếu bí).':' (đối phương đầu hàng).'}`):flagged?(flagged==='r'?'Đỏ hết thời gian, Đen thắng!':'Đen hết thời gian, Đỏ thắng!'):null;
   $('turn').textContent=resTxt||((ai&&thinking)?'Máy đang nghĩ...':room?(turn===mySide?`Đến lượt bạn (${nm})`:`Lượt ${nm}`):`Lượt ${nm}`);
-  $('msg').textContent=flagged?'Hết giờ.':result?(result.type==='draw'?'Thỏa thuận hòa.':'Đầu hàng.'):(over?'Chiếu bí.':chk?'Chiếu tướng!':'');
+  $('msg').textContent=flagged?'Hết giờ.':result?(result.type==='draw'?'Thỏa thuận hòa.':result.type==='mate'?'Chiếu bí.':'Đầu hàng.'):(over?'Chiếu bí.':chk?'Chiếu tướng!':'');
   // Ván mới: chỉ khi ván đã kết thúc
   const finished=!!(over||flagged||result);
   $('new').disabled=!room||!mySide||!finished;
@@ -320,7 +310,8 @@ function render(){
   renderClock();
   const ed=canEdit();
   KEYS.forEach(k=>{$('r_'+k).disabled=!ed});
-  $('setnote').textContent=ai?'Chơi với máy luôn dùng luật chuẩn.':room&&!ed?'Chỉ chủ phòng (quân Đỏ) đổi được luật, và chỉ trước nước đi đầu tiên.':'';
+  $('set').hidden=!!(room&&ai);
+  $('setnote').textContent=room&&!ed?'Chỉ chủ phòng (quân Đỏ) đổi được luật, và chỉ trước nước đi đầu tiên.':'';
   if(room)note(`Phòng ${room} · ${mySide?'bạn cầm quân '+(mySide==='r'?'Đỏ':'Đen'):'bạn đang xem'} · ${!mySide?'':ai?'đấu với máy':opp?'đối thủ đang online':full?'đối thủ đang offline':'đang chờ người thứ hai vào phòng'}`);
 }
 $('board').addEventListener('click',e=>{const t=e.target.closest('.cell');if(t)click(+t.dataset.r,+t.dataset.c)});

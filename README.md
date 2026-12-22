@@ -20,7 +20,7 @@ Mở link Cloudflare, bấm **Tạo phòng** rồi gửi link mời cho bạn b�
 Nếu file chạy nằm chỗ khác: `PIKAFISH=/duong/dan/pikafish npm start`
 (file `.nnue` phải nằm cùng thư mục với file chạy).
 
-Chơi với máy luôn dùng luật chuẩn, bạn cầm quân Đỏ đi trước.
+Chơi với máy dùng luật chuẩn, bạn cầm quân Đỏ đi trước.
 Độ khó: Dễ (độ sâu 1), Vừa (độ sâu 4), Khó (1,5 giây mỗi nước).
 
 ## Cài đặt luật (chơi với người)
