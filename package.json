@@ -1,0 +1,13 @@
+{
+  "name": "co-tuong-online",
+  "version": "1.0.0",
+  "description": "Cờ tướng online 2 người chơi bằng Node.js và WebSocket",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "packageManager": "yarn@4.9.1"
+}

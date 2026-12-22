@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cờ tướng online</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f3ede0;--fg:#2b2118;--muted:#7a6a58;--panel:#e6dcc7;--btn:#7b1e1e;--btnfg:#fff7e6}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1814;--fg:#efe6d4;--muted:#a8998a;--panel:#2c241d;--btn:#c0392b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px 12px 24px;min-height:100vh}
+h1{margin:4px 0 10px;font-family:"Noto Serif","Palatino Linotype",Georgia,serif;font-size:1.6rem}
+#bar{display:flex;align-items:center;gap:10px;background:var(--panel);padding:8px 16px;border-radius:10px;margin-bottom:10px;font-weight:600;min-height:44px;max-width:100%}
+#dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid var(--fg)}
+#msg{color:var(--muted);font-weight:500}
+#lobby,.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+#lobby{margin-bottom:8px;max-width:560px}
+.btns{margin-top:14px}
+input[type=text],select{font:inherit;padding:9px 12px;border-radius:8px;border:2px solid var(--panel);background:var(--bg);color:var(--fg)}
+input[type=text]{width:120px;text-transform:uppercase}
+details{background:var(--panel);border-radius:10px;padding:8px 14px;margin-bottom:8px;width:100%;max-width:520px}
+summary{cursor:pointer;font-weight:600}
+.opts{display:grid;gap:6px;margin-top:8px}
+.opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.opts input{width:18px;height:18px}
+#setnote{font-size:.85rem;color:var(--muted);margin-top:6px}
+#room{font-size:.9rem;color:var(--muted);margin-bottom:10px;text-align:center;min-height:1.2em;max-width:520px}
+svg{width:100%;max-width:520px;height:auto;touch-action:manipulation;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+button{background:var(--btn);color:var(--btnfg);border:0;padding:10px 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.cell{fill:transparent;cursor:pointer}
+.pc{pointer-events:none}
+.ptxt{font-family:"KaiTi","STKaiti","Noto Serif CJK SC","Noto Serif SC",serif;font-weight:700;font-size:28px;text-anchor:middle;dominant-baseline:central}
+/* Sảnh (menu chính) */
+#menu{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:50;padding:20px}
+#menu.hidden{display:none}
+#menu h2{margin:0 0 6px;font-family:"Noto Serif","Palatino Linotype",Georgia,serif;font-size:2rem}
+#menu button{min-width:240px;padding:14px 20px;font-size:1.05rem}
+#menu .sub{color:var(--muted);font-size:.9rem;margin-bottom:14px;text-align:center}
+#menu .panel{background:var(--panel);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;min-width:300px}
+#menu .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#menu input[type=text]{width:160px}
+.mrow{display:flex;gap:8px;align-items:center;justify-content:center}
+/* Đồng hồ */
+#clocks{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:8px;font-weight:700;font-size:1.05rem;font-variant-numeric:tabular-nums}
+#clocks .clk{background:var(--panel);border-radius:8px;padding:6px 14px;min-width:96px;text-align:center}
+#clocks .clk.active{outline:3px solid var(--btn);outline-offset:-3px}
+#clocks .clk.low{color:#c0392b}
+#clocks .clk span.lbl{font-size:.75rem;font-weight:500;color:var(--muted);display:block}
+</style>
+</head>
+<body>
+<!-- Sảnh (menu chính) -->
+<div id="menu">
+  <h2>♟ Cờ tướng</h2>
+  <div class="sub">Chọn chế độ chơi</div>
+  <button id="m_ai">🤖 Chơi với máy</button>
+  <button id="m_create">👥 Tạo phòng (chơi với bạn)</button>
+  <div class="panel">
+    <div class="row"><label for="m_code">Mã phòng:</label><input type="text" id="m_code" placeholder="MÃ PHÒNG" maxlength="6"></div>
+    <button id="m_join">➡ Vào phòng bạn bè</button>
+  </div>
+  <details class="panel">
+    <summary>⚙ Cài đặt</summary>
+    <div class="row"><label for="m_time">Thời gian:</label>
+      <select id="m_time">
+        <option value="none" selected>Không giới hạn</option>
+        <option value="m5_3">5 phút + 3 giây/nước</option>
+        <option value="m10_5">10 phút + 5 giây/nước</option>
+        <option value="bl10">10 phút (không tăng)</option>
+        <option value="bl15">15 phút (không tăng)</option>
+        <option value="s3_2">3 phút + 2 giây/nước</option>
+      </select>
+    </div>
+    <div class="row"><label for="m_lv">Độ khó (máy):</label>
+      <select id="m_lv"><option value="easy">Dễ</option><option value="mid" selected>Vừa</option><option value="hard">Khó</option></select>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="r_advisorFree"> Sĩ được ra khỏi cung</label>
+      <label><input type="checkbox" id="r_elephantRiver"> Tượng được qua sông</label>
+      <label><input type="checkbox" id="r_horseFree"> Mã không bị chặn chân</label>
+      <label><input type="checkbox" id="r_extraRow"> Thêm 1 hàng ở mỗi đầu bàn cờ</label>
+      <label><input type="checkbox" id="r_extraCol"> Thêm 1 cột ở mỗi bên</label>
+      <label><input type="checkbox" id="r_pawnDiag"> Tốt qua sông được đi chéo (tiến)</label>
+    </div>
+    <div id="setnote" style="font-size:.85rem;color:var(--muted)">Luật chỉ áp dụng cho phòng chơi với người (máy luôn dùng luật chuẩn).</div>
+  </details>
+</div>
+<h1>Cờ tướng online</h1>
+<div id="bar"><span id="dot"></span><span id="turn"></span><span id="msg"></span></div>
+<div id="clocks" hidden>
+  <div class="clk" id="clk_r"><span class="lbl">Đỏ (bạn)</span><span id="clk_r_t">--:--</span></div>
+  <div class="clk" id="clk_b"><span class="lbl">Đen (đối thủ)</span><span id="clk_b_t">--:--</span></div>
+</div>
+<div id="lobby">
+  <button id="mk" hidden>Tạo phòng (chơi với người)</button>
+  <button id="ai" hidden>Chơi với máy</button>
+  <select id="lv" hidden aria-label="Độ khó"><option value="easy">Dễ</option><option value="mid" selected>Vừa</option><option value="hard">Khó</option></select>
+</div>
+<div id="lobby">
+  <input type="text" id="code" placeholder="Mã phòng" maxlength="6" aria-label="Mã phòng">
+  <button id="jn">Vào phòng</button>
+  <button id="cp" hidden>Sao chép link mời</button>
+  <button id="lvroom" hidden>Rời phòng</button>
+</div>
+<details id="set">
+  <summary>Cài đặt luật (chơi với người)</summary>
+  <div class="opts">
+    <label><input type="checkbox" id="r_advisorFree"> Sĩ được ra khỏi cung</label>
+    <label><input type="checkbox" id="r_elephantRiver"> Tượng được qua sông</label>
+    <label><input type="checkbox" id="r_horseFree"> Mã không bị chặn chân</label>
+    <label><input type="checkbox" id="r_extraRow"> Thêm 1 hàng ở mỗi đầu bàn cờ</label>
+    <label><input type="checkbox" id="r_extraCol"> Thêm 1 cột ở mỗi bên</label>
+    <label><input type="checkbox" id="r_pawnDiag"> Tốt qua sông được đi chéo (tiến)</label>
+  </div>
+  <div id="setnote"></div>
+</details>
+<div id="room">Đang kết nối máy chủ...</div>
+<div id="drawbar" hidden style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;background:var(--panel);border-radius:8px;padding:8px 14px;font-weight:600">
+  <span id="drawtxt"></span>
+  <button id="daccept" style="padding:6px 12px">Đồng ý</button>
+  <button id="ddecline" style="padding:6px 12px">Từ chối</button>
+</div>
+<svg id="board" viewBox="0 0 528 584" role="img" aria-label="Bàn cờ tướng"></svg>
+<div class="btns"><button id="undo">Đi lại</button><button id="resign">Đầu hàng</button><button id="draw">Cầu hòa</button><button id="new">Ván mới</button></div>
+<script>
+const S=56,P=40,KEYS=['advisorFree','elephantRiver','horseFree','extraRow','extraCol','pawnDiag'];
+const NM={r:{K:'帥',A:'仕',E:'相',H:'傌',R:'俥',C:'炮',P:'兵'},b:{K:'將',A:'士',E:'象',H:'馬',R:'車',C:'砲',P:'卒'}};
+const STD=Object.fromEntries(KEYS.map(k=>[k,false]));
+let RULES={...STD},ROWS=10,COLS=9,RO=0,CO=0,curRules='';
+let b,turn,sel=null,moves=[],hist=[],over=null,chk=false;
+let room=null,mySide=null,opp=false,full=false,ai=false,thinking=false,ws=null,resetArmed=false,result=null,drawOffer=null;
+const $=id=>document.getElementById(id);
+
+/* ---------- Luật cờ ---------- */
+function setRules(r){RULES={...STD,...r};RO=RULES.extraRow?1:0;CO=RULES.extraCol?1:0;ROWS=10+2*RO;COLS=9+2*CO}
+const inb=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
+function initBoard(){
+  b=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  const put=(r,c,t,s)=>{b[r+RO][c+CO]={t,s}};
+  ['R','H','E','A','K','A','E','H','R'].forEach((t,c)=>{put(0,c,t,'b');put(9,c,t,'r')});
+  [1,7].forEach(c=>{put(2,c,'C','b');put(7,c,'C','r')});
+  [0,2,4,6,8].forEach(c=>{put(3,c,'P','b');put(6,c,'P','r')});
+  turn='r';sel=null;moves=[];hist=[];over=null;chk=false;
+}
+function pseudo(bd,r,c){
+  const p=bd[r][c],s=p.s,o=[],D=[[1,0],[-1,0],[0,1],[0,-1]],DG=[[1,1],[1,-1],[-1,1],[-1,-1]];
+  const add=(y,x)=>{if(inb(y,x)&&(!bd[y][x]||bd[y][x].s!==s))o.push([y,x])};
+  const pal=(y,x)=>x>=CO+3&&x<=CO+5&&(s==='b'?y>=RO&&y<=RO+2:y>=RO+7&&y<=RO+9);
+  const river=y=>RULES.elephantRiver||(s==='r'?y>=RO+5:y<=RO+4);
+  if(p.t==='K')D.forEach(([a,d])=>{if(pal(r+a,c+d))add(r+a,c+d)});
+  else if(p.t==='A')DG.forEach(([a,d])=>{if(RULES.advisorFree||pal(r+a,c+d))add(r+a,c+d)});
+  else if(p.t==='E')DG.forEach(([a,d])=>{const y=r+2*a,x=c+2*d;if(inb(y,x)&&river(y)&&!bd[r+a][c+d])add(y,x)});
+  else if(p.t==='H')D.forEach(([a,d])=>{
+    if(!RULES.horseFree&&(!inb(r+a,c+d)||bd[r+a][c+d]))return;
+    if(a)[-1,1].forEach(k=>add(r+2*a,c+k));else[-1,1].forEach(k=>add(r+k,c+2*d))});
+  else if(p.t==='R')D.forEach(([a,d])=>{let y=r+a,x=c+d;while(inb(y,x)){if(!bd[y][x])o.push([y,x]);else{add(y,x);break}y+=a;x+=d}});
+  else if(p.t==='C')D.forEach(([a,d])=>{let y=r+a,x=c+d;while(inb(y,x)&&!bd[y][x]){o.push([y,x]);y+=a;x+=d}
+    y+=a;x+=d;while(inb(y,x)){if(bd[y][x]){if(bd[y][x].s!==s)o.push([y,x]);break}y+=a;x+=d}});
+  else{
+    const f=s==='r'?-1:1,crossed=s==='r'?r<=RO+4:r>=RO+5;
+    add(r+f,c);
+    if(crossed){add(r,c-1);add(r,c+1);if(RULES.pawnDiag){add(r+f,c-1);add(r+f,c+1)}}
+  }
+  return o;
+}
+function findK(bd,s){for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=bd[r][c];if(p&&p.t==='K'&&p.s===s)return[r,c]}}
+function inCheck(bd,s){
+  const k=findK(bd,s),e=findK(bd,s==='r'?'b':'r');if(!k)return true;
+  if(e&&e[1]===k[1]){let free=true;for(let r=Math.min(k[0],e[0])+1;r<Math.max(k[0],e[0]);r++)if(bd[r][k[1]]){free=false;break}if(free)return true}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=bd[r][c];
+    if(p&&p.s!==s&&pseudo(bd,r,c).some(m=>m[0]===k[0]&&m[1]===k[1]))return true}
+  return false;
+}
+function legal(r,c){
+  const s=b[r][c].s;
+  return pseudo(b,r,c).filter(([y,x])=>{const cap=b[y][x];b[y][x]=b[r][c];b[r][c]=null;
+    const ok=!inCheck(b,s);b[r][c]=b[y][x];b[y][x]=cap;return ok});
+}
+function hasMoves(s){for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(b[r][c]&&b[r][c].s===s&&legal(r,c).length)return true;return false}
+function doMove(f,t){
+  hist.push({f,t,cap:b[t[0]][t[1]]});
+  b[t[0]][t[1]]=b[f[0]][f[1]];b[f[0]][f[1]]=null;
+  turn=turn==='r'?'b':'r';chk=inCheck(b,turn);
+  if(!hasMoves(turn))over=turn==='r'?'b':'r';
+}
+const lm=()=>JSON.stringify(hist.map(h=>[...h.f,...h.t]));
+
+/* ---------- Cài đặt luật ---------- */
+const readRules=()=>Object.fromEntries(KEYS.map(k=>[k,$('r_'+k).checked]));
+const syncChecks=r=>{KEYS.forEach(k=>{$('r_'+k).checked=!!(r&&r[k])})};
+const canEdit=()=>!room||(mySide==='r'&&!ai&&hist.length===0);
+KEYS.forEach(k=>$('r_'+k).addEventListener('change',()=>{
+  const r=readRules();
+  if(room){if(canEdit())send({t:'rules',rules:r});else syncChecks(RULES)}
+  else{setRules(r);initBoard();render()}
+}));
+
+/* ---------- Đồng hồ ---------- */
+let clockData=null,timeCfg=null,flagged=null,localBase=null,localTurnStart=0;
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+function liveClock(){
+  if(!timeCfg||!clockData)return clockData;
+  const turn=(hist.length)%2===0?'r':'b';
+  const rem={...clockData};
+  if(hist.length>0&&!flagged&&!over)rem[turn]=Math.max(0,rem[turn]-(Date.now()-localTurnStart)/1000);
+  return rem;
+}
+function renderClock(){
+  const has=!!timeCfg;
+  $('clocks').hidden=!has;
+  if(!has)return;
+  const rem=liveClock(),turn=(hist.length)%2===0?'r':'b';
+  for(const s of ['r','b']){
+    const el=$('clk_'+s+'_t'),box=$('clk_'+s);
+    el.textContent=fmt(rem?rem[s]:0);
+    box.classList.toggle('active',!over&&!flagged&&turn===s);
+    box.classList.toggle('low',rem&&rem[s]<30);
+  }
+}
+setInterval(renderClock,500);
+
+/* ---------- Mạng ---------- */
+let token;
+try{token=localStorage.getItem('ct-token');if(!token){token=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('ct-token',token)}}
+catch(e){token=token||Math.random().toString(36).slice(2)+Date.now().toString(36)}
+const note=t=>{$('room').textContent=t};
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({...o,token}))};
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>{
+    let code=new URLSearchParams(location.search).get('room');
+    if(!code){try{code=localStorage.getItem('ct-room')}catch(e){}}
+    if(code)send({t:'join',code});else note('Tạo phòng, chơi với máy hoặc nhập mã phòng của bạn bè.');
+  };
+  ws.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.t==='state')applyState(m);
+    else if(m.t==='err'){note(m.msg);if(m.code==='nf'){try{localStorage.removeItem('ct-room')}catch(x){}}}
+  };
+  ws.onclose=()=>{note('Mất kết nối, đang thử lại...');setTimeout(connect,2000)};
+}
+function applyState(m){
+  room=m.code;mySide=m.side;opp=m.opp;full=m.full;ai=!!m.ai;thinking=!!m.thinking;
+  timeCfg=m.time;clockData=m.clock;flagged=m.flagged||null;
+  localTurnStart=Date.now();
+  $('clk_r').querySelector('.lbl').textContent='Đỏ'+(mySide==='r'?' (bạn)':'');
+  $('clk_b').querySelector('.lbl').textContent=ai?'Đen (máy)':(mySide==='b'?'Đen (bạn)':'Đen (đối thủ)');
+  try{localStorage.setItem('ct-room',room)}catch(e){}
+  const rk=JSON.stringify(m.rules);let force=false;
+  if(rk!==curRules){curRules=rk;setRules(m.rules);syncChecks(m.rules);force=true}
+  if(force||JSON.stringify(m.moves)!==lm()){initBoard();m.moves.forEach(x=>doMove([x[0],x[1]],[x[2],x[3]]))}
+  if(new URLSearchParams(location.search).get('room')!==room)history.replaceState(null,'','?room='+room);
+  render();
+}
+
+/* ---------- Giao diện ---------- */
+const flip=()=>mySide==='b';
+const X=c=>P+(flip()?COLS-1-c:c)*S,Y=r=>P+(flip()?ROWS-1-r:r)*S;
+const px=c=>P+c*S,py=r=>P+r*S;
+function click(r,c){
+  if(over||!room||thinking||turn!==mySide||result||flagged)return;
+  if(sel&&moves.some(m=>m[0]===r&&m[1]===c)){
+    const f=sel;doMove(f,[r,c]);sel=null;moves=[];send({t:'move',m:[f[0],f[1],r,c]});
+  }else if(b[r][c]&&b[r][c].s===turn){sel=[r,c];moves=legal(r,c)}
+  else{sel=null;moves=[]}
+  render();
+}
+function render(){
+  const W=2*P+(COLS-1)*S,H=2*P+(ROWS-1)*S,svg=$('board');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.maxWidth=(W-8)+'px';
+  let h=`<rect width="${W}" height="${H}" fill="#e3bd7c"/><rect x="14" y="14" width="${W-28}" height="${H-28}" fill="none" stroke="#5a3a1a" stroke-width="3"/><g stroke="#5a3a1a" stroke-width="1.6" fill="none">`;
+  for(let r=0;r<ROWS;r++)h+=`<path d="M${px(0)} ${py(r)}H${px(COLS-1)}"/>`;
+  for(let c=0;c<COLS;c++){
+    const through=c<=CO||c>=COLS-1-CO; // cột biên (kể cả cột thêm) chạy xuyên sông
+    h+=through?`<path d="M${px(c)} ${py(0)}V${py(ROWS-1)}"/>`:`<path d="M${px(c)} ${py(0)}V${py(RO+4)}M${px(c)} ${py(RO+5)}V${py(ROWS-1)}"/>`;
+  }
+  h+=`<path d="M${px(CO+3)} ${py(RO)}L${px(CO+5)} ${py(RO+2)}M${px(CO+5)} ${py(RO)}L${px(CO+3)} ${py(RO+2)}M${px(CO+3)} ${py(RO+7)}L${px(CO+5)} ${py(RO+9)}M${px(CO+5)} ${py(RO+7)}L${px(CO+3)} ${py(RO+9)}"/></g>`;
+  h+=`<g fill="#5a3a1a" font-size="26" text-anchor="middle" dominant-baseline="central" font-family="KaiTi,STKaiti,'Noto Serif CJK SC',serif"><text x="${px(CO+1.5)}" y="${py(RO+4.5)}">楚 河</text><text x="${px(CO+6.5)}" y="${py(RO+4.5)}">漢 界</text></g>`;
+  const last=hist[hist.length-1];
+  if(last)for(const [r,c] of [last.f,last.t])h+=`<rect x="${X(c)-26}" y="${Y(r)-26}" width="52" height="52" fill="#f4d03f" opacity=".45" rx="6"/>`;
+  const kp=over?findK(b,over==='r'?'b':'r'):chk?findK(b,turn):null;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=b[r][c];if(!p)continue;
+    const col=p.s==='r'?'#b3201a':'#1c1c1c',isSel=sel&&sel[0]===r&&sel[1]===c,isK=kp&&kp[0]===r&&kp[1]===c;
+    h+=`<g class="pc">${isK?`<circle cx="${X(c)}" cy="${Y(r)}" r="31" fill="#ff3b30" opacity=".55"/>`:''}
+    <circle cx="${X(c)}" cy="${Y(r)+2}" r="25" fill="rgba(0,0,0,.3)"/>
+    <circle cx="${X(c)}" cy="${Y(r)}" r="25" fill="#f8ecd0" stroke="${isSel?'#1e90ff':col}" stroke-width="${isSel?5:2.5}"/>
+    <circle cx="${X(c)}" cy="${Y(r)}" r="20" fill="none" stroke="${col}" stroke-width="1.2"/>
+    <text class="ptxt" x="${X(c)}" y="${Y(r)+1}" fill="${col}">${NM[p.s][p.t]}</text></g>`;}
+  for(const [r,c] of moves)h+=b[r][c]?`<circle class="pc" cx="${X(c)}" cy="${Y(r)}" r="29" fill="none" stroke="#1e90ff" stroke-width="3" stroke-dasharray="6 4"/>`:`<circle class="pc" cx="${X(c)}" cy="${Y(r)}" r="8" fill="#1e90ff" opacity=".8"/>`;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)h+=`<rect class="cell" data-r="${r}" data-c="${c}" x="${X(c)-S/2}" y="${Y(r)-S/2}" width="${S}" height="${S}"/>`;
+  svg.innerHTML=h;
+
+  const side=over||turn,nm=side==='r'?'Đỏ':'Đen';
+  $('dot').style.background=side==='r'?'#b3201a':'#1c1c1c';
+  const resTxt=result?(result.type==='draw'?'Hòa!':`${result.winner==='r'?'Đỏ':'Đen'} thắng (đối phương đầu hàng).`):flagged?(flagged==='r'?'Đỏ hết thời gian, Đen thắng!':'Đen hết thời gian, Đỏ thắng!'):null;
+  $('turn').textContent=resTxt||((ai&&thinking)?'Máy đang nghĩ...':room?(turn===mySide?`Đến lượt bạn (${nm})`:`Lượt ${nm}`):`Lượt ${nm}`);
+  $('msg').textContent=flagged?'Hết giờ.':result?(result.type==='draw'?'Thỏa thuận hòa.':'Đầu hàng.'):(over?'Chiếu bí.':chk?'Chiếu tướng!':'');
+  // Ván mới: chỉ khi ván đã kết thúc
+  const finished=!!(over||flagged||result);
+  $('new').disabled=!room||!mySide||!finished;
+  $('new').textContent=finished?(resetArmed?'Bấm lại để xác nhận':'Ván mới'):'Ván mới (chờ kết thúc)';
+  // Đầu hàng / cầu hòa: chỉ khi ván đang diễn và đã có người chơi
+  const playing=!!(room&&mySide&&!finished);
+  $('resign').hidden=!playing;
+  $('draw').hidden=!playing;
+  $('draw').disabled=playing&&drawOffer===mySide;
+  $('draw').textContent=drawOffer&&drawOffer!==mySide?'Đối phương xin hòa!':'Cầu hòa';
+  const lastSide=hist.length?((hist.length-1)%2===0?'r':'b'):null;
+  $('undo').hidden=!ai; // ẩn "Đi lại" khi chơi với người, chỉ giữ khi đấu với máy
+  $('undo').disabled=!room||!playing||!(hist.length>=2&&turn===mySide&&!thinking);
+  // Panel cầu hòa
+  const showBar=playing&&drawOffer&&drawOffer!==mySide&&!ai;
+  $('drawbar').hidden=!showBar;
+  if(showBar)$('drawtxt').textContent=(drawOffer==='r'?'Đỏ':'Đen')+' đề nghị hòa. Bạn đồng ý không?';
+  $('cp').hidden=!room||ai;
+  $('lvroom').hidden=!room;
+  $('menu').classList.toggle('hidden',!!room);
+  renderClock();
+  const ed=canEdit();
+  KEYS.forEach(k=>{$('r_'+k).disabled=!ed});
+  $('setnote').textContent=ai?'Chơi với máy luôn dùng luật chuẩn.':room&&!ed?'Chỉ chủ phòng (quân Đỏ) đổi được luật, và chỉ trước nước đi đầu tiên.':'';
+  if(room)note(`Phòng ${room} · ${mySide?'bạn cầm quân '+(mySide==='r'?'Đỏ':'Đen'):'bạn đang xem'} · ${!mySide?'':ai?'đấu với máy':opp?'đối thủ đang online':full?'đối thủ đang offline':'đang chờ người thứ hai vào phòng'}`);
+}
+$('board').addEventListener('click',e=>{const t=e.target.closest('.cell');if(t)click(+t.dataset.r,+t.dataset.c)});
+const fresh=()=>{try{localStorage.removeItem('ct-room')}catch(e){}history.replaceState(null,'',location.pathname)};
+const mkOpts=()=>({rules:readRules(),time:$('m_time').value});
+$('mk').onclick=()=>{fresh();const o=mkOpts();send({t:'create',rules:o.rules,time:o.time})};
+$('ai').onclick=()=>{fresh();send({t:'create',ai:true,level:$('m_lv').value,time:$('m_time').value})};
+$('jn').onclick=()=>{const c=$('code').value.trim();if(c)send({t:'join',code:c});else note('Hãy nhập mã phòng.')};
+$('undo').onclick=()=>send({t:'undo'});
+$('resign').onclick=()=>{
+  if(!resetArmed){resetArmed=true;$('resign').textContent='Bấm lại để xác nhận đầu hàng';setTimeout(()=>{resetArmed=false;$('resign').textContent='Đầu hàng'},3000);return}
+  resetArmed=false;$('resign').textContent='Đầu hàng';send({t:'resign'});
+};
+$('draw').onclick=()=>send({t:'draw'});
+$('daccept').onclick=()=>send({t:'draw'});
+$('ddecline').onclick=()=>send({t:'decline'});
+$('new').onclick=()=>{
+  if(!resetArmed){resetArmed=true;$('new').textContent='Bấm lại để xác nhận';setTimeout(()=>{resetArmed=false;$('new').textContent='Ván mới'},3000);return}
+  resetArmed=false;$('new').textContent='Ván mới';send({t:'reset'});
+};
+$('cp').onclick=()=>{
+  const l=location.origin+'/?room='+room;
+  (navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>note('Đã sao chép link mời: '+l),()=>note('Link mời: '+l));
+};
+$('lvroom').onclick=()=>{fresh();room=null;mySide=null;ai=false;thinking=false;timeCfg=null;clockData=null;flagged=null;result=null;drawOffer=null;initBoard();render();note('Bạn đã rời phòng. Chọn chế độ chơi ở sảnh.')};
+
+/* ---------- Sảnh (menu chính) ---------- */
+$('m_ai').onclick=()=>{fresh();send({t:'create',ai:true,level:$('m_lv').value,time:$('m_time').value})};
+$('m_create').onclick=()=>{fresh();send({t:'create',rules:readRules(),time:$('m_time').value})};
+$('m_join').onclick=()=>{const c=$('m_code').value.trim();if(!c){note('Hãy nhập mã phòng.');return}fresh();send({t:'join',code:c})};
+$('m_code').addEventListener('keydown',e=>{if(e.key==='Enter')$('m_join').click()});
+initBoard();render();connect();
+</script>
+</body>
+</html>
